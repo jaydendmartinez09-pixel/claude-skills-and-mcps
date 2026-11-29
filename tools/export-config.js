@@ -24,6 +24,8 @@ function cleanUrl(u) {
     if (url.username) url.username = 'user';
     if (url.password) url.password = 'your-value';
     for (const name of [...url.searchParams.keys()]) url.searchParams.set(name, '<your value>');
+    url.pathname = url.pathname.split('/')
+      .map((seg) => (/^[A-Za-z0-9_\-]{24,}$/.test(seg) && /\d/.test(seg) ? 'your-value' : seg)).join('/');
     return url.toString().replace(/%3Cyour\+value%3E/g, '<your value>');
   } catch { return u; }
 }
@@ -33,8 +35,13 @@ function cleanArgs(args) {
     if (typeof a !== 'string') return a;
     const m = a.match(/^(--?[\w-]+)=(.*)$/);
     if (m && SECRETY.test(m[1])) return `${m[1]}=<your value>`;
+    const e = a.match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/);
+    if (e) return SAFE_ENV.has(e[1]) ? a : `${e[1]}=<your value>`;
+    if (/^(authorization|x-api-key|[\w-]*(key|token|secret|auth)[\w-]*)\s*:/i.test(a)) return a.replace(/:.*/, ': <your value>');
     const prev = args[i - 1];
-    if (typeof prev === 'string' && /^--?[\w-]+$/.test(prev) && SECRETY.test(prev)) return '<your value>';
+    if (typeof prev === 'string' && /^--?[\w-]+$/.test(prev) &&
+        (SECRETY.test(prev) || /^(-e|--env|-H|--header)$/.test(prev))) return '<your value>';
+    if (/^(sk-|ghp_|gho_|xox[bap]-|AKIA)/.test(a) || /^[A-Za-z0-9_\-]{32,}$/.test(a)) return '<your value>';
     return generalise(/^https?:\/\//.test(a) ? cleanUrl(a) : a);
   });
 }
