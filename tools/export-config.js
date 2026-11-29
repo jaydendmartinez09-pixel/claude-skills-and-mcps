@@ -16,13 +16,37 @@ const generalise = (s) =>
     : s.split(home).join('%USERPROFILE%')
        .replace(/\\Roblox\\Versions\\version-[0-9a-f]+\\/i, '\\Roblox\\Versions\\<current version>\\');
 
+const SECRETY = /(key|token|secret|password|passwd|auth|cred)/i;
+
+function cleanUrl(u) {
+  try {
+    const url = new URL(u);
+    if (url.username) url.username = 'user';
+    if (url.password) url.password = 'your-value';
+    for (const name of [...url.searchParams.keys()]) url.searchParams.set(name, '<your value>');
+    return url.toString().replace(/%3Cyour\+value%3E/g, '<your value>');
+  } catch { return u; }
+}
+
+function cleanArgs(args) {
+  return args.map((a, i) => {
+    if (typeof a !== 'string') return a;
+    const m = a.match(/^(--?[\w-]+)=(.*)$/);
+    if (m && SECRETY.test(m[1])) return `${m[1]}=<your value>`;
+    const prev = args[i - 1];
+    if (typeof prev === 'string' && /^--?[\w-]+$/.test(prev) && SECRETY.test(prev)) return '<your value>';
+    return generalise(/^https?:\/\//.test(a) ? cleanUrl(a) : a);
+  });
+}
+
 function clean(server) {
   const out = {};
   for (const [k, v] of Object.entries(server)) {
     if (k === 'env' || k === 'headers') {
       out[k] = Object.fromEntries(Object.entries(v || {}).map(([ek, ev]) =>
         [ek, k === 'env' && SAFE_ENV.has(ek) ? ev : '<your value>']));
-    } else if (Array.isArray(v)) out[k] = v.map(generalise);
+    } else if (k === 'url') out[k] = cleanUrl(v);
+    else if (Array.isArray(v)) out[k] = cleanArgs(v);
     else out[k] = generalise(v);
   }
   return out;

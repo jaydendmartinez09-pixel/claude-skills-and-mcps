@@ -16,6 +16,9 @@ const PATTERNS = [
   [/_\|WARNING:-DO-NOT-SHARE-THIS/, 'Roblox cookie'],
   [/"refresh_token"\s*:\s*"[^"<]/, 'refresh token'],
 ];
+// Stricter check for the exported config files: any key-like name with a long literal value.
+const CONFIG_FILES = new Set([path.join('mcp', 'servers.json'), 'plugins.json']);
+const CONFIG_PATTERN = /(api[_-]?key|token|secret|password|auth)[^:=\n]{0,20}[:=]\s*"?(?!<your value>)[A-Za-z0-9_\-.+/]{16,}/i;
 
 const hits = [];
 (function walk(dir) {
@@ -30,6 +33,7 @@ const hits = [];
     const text = fs.readFileSync(p, 'utf8');
     if (text.includes('\u0000')) continue; // binary
     for (const [re, what] of PATTERNS) if (re.test(text)) hits.push(`${rel}: ${what}`);
+    if (CONFIG_FILES.has(rel) && CONFIG_PATTERN.test(text)) hits.push(`${rel}: key-like value in config`);
   }
 })(repo);
 
